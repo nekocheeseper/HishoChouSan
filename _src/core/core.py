@@ -5,6 +5,7 @@ Initializes the shared resources required by the application
 before the Discord bot starts running.
 
 """
+
 import pathlib
 import time
 
@@ -14,9 +15,10 @@ from . import event, start
 
 logger = None
 
+
 def init(bot):
     """Initialize the application's core components."""
-     
+
     global logger
 
     # Store shared runtime information.
@@ -33,5 +35,6 @@ def init(bot):
     start.init()
     event.init()
 
-    logger.info("core initialized in %.2f seconds"%(time.perf_counter() - bot.start_time))
-    return
+    logger.info(
+        "core initialized in %.2f seconds" % (time.perf_counter() - bot.start_time)
+    )

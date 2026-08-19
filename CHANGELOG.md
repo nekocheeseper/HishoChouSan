@@ -4,6 +4,19 @@ All changes to this project will be documented in this file.
 
 ---
 
+## [0.3.0] - 2026-08-20
+
+### Added
+- Added some trush XD
+
+### Changed
+- Improved text formatting
+
+### Fixed
+- None
+
+---
+
 ## [0.2.1] - 2026-07-04
 
 ### Added

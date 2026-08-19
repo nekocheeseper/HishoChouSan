@@ -1,5 +1,6 @@
 import discord
 
+
 def intents():
     """Create and configure the Discord bot intents."""
 
