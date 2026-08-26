@@ -1,6 +1,20 @@
-# Changelog
+# Changelog 
 
 All changes to this project will be documented in this file.
+
+---
+
+## [0.4.0] - 2026-08-26
+
+### Added
+- Added configuration system
+
+### Changed
+- Improved text formatting
+- Abandon ruff
+
+### Eated
+- Eated some apple
 
 ---
 

@@ -27,9 +27,7 @@ class last_logger(commands.Cog):
         if current_chunk:
             chunks.append(current_chunk)
 
-        await interaction.response.send_message(f"```txt\n{chunks[0]}\n```")
-
-        for chunk in chunks[1:]:
+        for chunk in chunks:
             await asyncio.sleep(0.2)
             await interaction.followup.send(f"```txt\n{chunk}\n```")
 
@@ -40,10 +38,19 @@ class last_logger(commands.Cog):
         count: int = 1,
         scratch: str | None = None,
     ):
+        if count > 40:
+            count = 40
+            await interaction.response.send_message(f"The maximum count is 40. The count has been adjusted to 40.\nFetching the last {count} logs...")
+        elif count < 1:
+            await interaction.response.send_message("?")
+            return
+        else:
+            await interaction.response.send_message(f"Fetching the last {count} logs...")
+
         logs_dir = Path(self.bot.base_dir) / "logs"
         log_files = list(logs_dir.glob("*.log"))
         if not log_files:
-            await interaction.response.send_message("No log files found.")
+            await interaction.followup.send("No log files found.")
             return
         latest_log = max(log_files, key=lambda p: p.stat().st_mtime)
 
@@ -62,7 +69,7 @@ class last_logger(commands.Cog):
         if logs:
             await self.output(interaction, logs)
         else:
-            await interaction.response.send_message("No logs found.")
+            await interaction.followup.send("No logs found.")
 
 
 async def setup(bot):

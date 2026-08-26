@@ -25,6 +25,9 @@ def init(bot):
     bot.base_dir = pathlib.Path.cwd()
     bot.start_time = time.perf_counter()
 
+    # Initialize the configuration system.
+    utils.config.init(bot.base_dir)
+
     # Initialize the logging system.
     utils.logger.init(bot.base_dir, "mybot")
     logger = utils.logger.Logger()
@@ -35,6 +38,4 @@ def init(bot):
     start.init()
     event.init()
 
-    logger.info(
-        "core initialized in %.2f seconds" % (time.perf_counter() - bot.start_time)
-    )
+    logger.info("core initialized in %.2f seconds" % (time.perf_counter() - bot.start_time))

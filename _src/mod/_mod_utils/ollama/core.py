@@ -1,94 +1,101 @@
 # This is a work in progress.
 # The testing phase will continue until the config development is complete.
 
-import dataclasses
 import typing
 
 from ollama import AsyncClient
 
 
-@dataclasses.dataclass
 class Context:
-    system: str | None = None
-    user: dict[int, str | None] = dataclasses.field(default_factory=dict)
-    assistant: dict[int, str | None] = dataclasses.field(default_factory=dict)
-    memory: str | None = None
-    search: str | None = None
+    def __init__(self):
+        self.system: str | None = None
+        self.user: dict[str, str] = {}
+        self.assistant: dict[str, str] = {}
+        self.search: str | None = None
+        self.memory: str | None = None
 
+    @classmethod
+    def from_dict(cls, data):
+        context = cls()
 
-@dataclasses.dataclass
-class Config:
-    model: str = "huihui_ai/deepseek-r1-abliterated:8b"
-    messages: list[dict[str, str]] = dataclasses.field(default_factory=list)
-    tools: list | None = None
-    stream: bool = False
-    think: str = "high"
-    format: str | None = None
-    options: dict[str, typing.Any] = dataclasses.field(
-        default_factory=lambda: {
-            "num_ctx": 4096,
-            "num_batch": 32,
-            "use_mmap": True,
-            "use_mlock": True,
-            "num_thread": 4,
-            "num_keep": 512,
-            "num_predict": 1024,
-            "top_k": 80,
-            "top_p": 0.85,
-            "typical_p": 0.7,
-            "repeat_last_n": 24,
-            "temperature": 0.95,
-            "repeat_penalty": 1.1,
-            "presence_penalty": 0.1,
-            "penalize_newline": True,
-            "stop": [
-                "<｜begin▁of▁sentence｜>",
-                "<｜end▁of▁sentence｜>",
-                "<｜System｜>",
-                "<｜Search｜>",
-                "<｜Memory｜>",
-                "<｜User｜>",
-                "<｜Assistant｜>",
-            ],
+        context.system = data.get("system")
+        context.user = data.get("user", {})
+        context.assistant = data.get("assistant", {})
+        context.search = data.get("search")
+        context.memory = data.get("memory")
+
+        return context
+
+    def to_dict(self):
+        return {
+            "system": self.system,
+            "user": self.user,
+            "assistant": self.assistant,
+            "search": self.search,
+            "memory": self.memory,
         }
-    )
-    keep_alive: int = 1048576
 
 
-@dataclasses.dataclass
-class Ai:
-    config: Config = dataclasses.field(default_factory=Config)
-    context: dict[int, Context] = dataclasses.field(default_factory=dict)
-    ollama = AsyncClient()
+class Config:
+    def __init__(self):
+        self.model: str = "huihui_ai/deepseek-r1-abliterated:8b"
+        self.messages: list[dict[str, str]] = []
+        self.tools: list | None = None
+        self.stream: bool = False
+        self.think: str = "high"
+        self.format: str | None = None
+        self.options: dict[str, typing.Any] = {
+                "num_ctx": 4096,
+                "num_batch": 32,
+                "use_mmap": True,
+                "use_mlock": True,
+                "num_thread": 4,
+                "num_keep": 512,
+                "num_predict": 1024,
+                "top_k": 80,
+                "top_p": 0.85,
+                "typical_p": 0.7,
+                "repeat_last_n": 24,
+                "temperature": 0.95,
+                "repeat_penalty": 1.1,
+                "presence_penalty": 0.1,
+                "penalize_newline": True,
+                "stop": [
+                    "<｜begin▁of▁sentence｜>",
+                    "<｜end▁of▁sentence｜>",
+                    "<｜System｜>",
+                    "<｜Search｜>",
+                    "<｜Memory｜>",
+                    "<｜User｜>",
+                    "<｜Assistant｜>",
+                ],
+            }
+        self.keep_alive: int = 1048576
 
-    async def chat(self, session: int) -> str:
-        self.config.messages.clear()
-        context = self.context[session]
-        if context.system:
-            self.config.messages.append(
-                {"role": "system", "content": f"<｜System｜> \n{context.system}"}
-            )
-        if context.search:
-            self.config.messages.append(
-                {"role": "system", "content": f"<｜Search｜> \n{context.search}"}
-            )
-        if context.memory:
-            self.config.messages.append(
-                {"role": "system", "content": f"<｜Memory｜> \n{context.memory}"}
-            )
+    def build_message(self, context: Context):
+        self.messages.clear()
+        if context.system: self.messages.append({"role": "system", "content": f"<｜System｜> \n{context.system}"})
+        if context.search: self.messages.append({"role": "system", "content": f"<｜Search｜> \n{context.search}"})
+        if context.memory: self.messages.append({"role": "system", "content": f"<｜Memory｜> \n{context.memory}"})
         keys = sorted(set(context.user) | set(context.assistant))
         for i in keys:
-            if context.user.get(i):
-                self.config.messages.append(
-                    {"role": "user", "content": f"<｜User｜> \n{context.user[i]}"}
-                )
-            if context.assistant.get(i):
-                self.config.messages.append(
-                    {
-                        "role": "assistant",
-                        "content": f"<｜Assistant｜> \n{context.assistant[i]}",
-                    }
-                )
+            if context.user.get(i): self.messages.append({"role": "user", "content": f"<｜User｜> \n{context.user[i]}"})
+            if context.assistant.get(i): self.messages.append({"role": "assistant","content": f"<｜Assistant｜> \n{context.assistant[i]}",})
+
+
+class Ai:
+    def __init__(self, config: Config | None = None, context: dict[str, Context] | None = None):
+        self.config: Config = config if config else Config()
+        self.context = {}
+
+        if context:
+            for session, data in context.items():
+                self.context[session] = Context.from_dict(data)
+        self.ollama = AsyncClient()
+
+    async def chat(self, session: str) -> str:
+        context = self.context[session]
+        self.config.build_message(context)
         try:
             response = await self.ollama.chat(
                 model=self.config.model,

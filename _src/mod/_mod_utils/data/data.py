@@ -1,6 +1,7 @@
 import asyncio
 import copy
 import json
+import os
 
 DEFAULT_USER = {
     "name": "NULL",
@@ -16,13 +17,18 @@ DEFAULT_USER = {
 }
 
 data = {}
+data_file = "data/mod/cache.json"
 _save_task = None
 
 def _load():
     global data
+    if not os.path.exists(data_file):
+        return {}
+    if os.path.getsize(data_file) == 0:
+        return {}
 
     with open(
-        "_src/mod/_mod_utils/data/cache.json",
+        data_file,
         "r",
         encoding="utf-8"
     ) as f:
@@ -31,7 +37,7 @@ def _load():
 
 def _save():
     with open(
-        "_src/mod/_mod_utils/data/cache.json",
+        data_file,
         "w",
         encoding="utf-8"
     ) as f:

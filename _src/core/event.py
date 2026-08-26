@@ -35,7 +35,6 @@ async def on_presence_update(before, after, bot):
 
 
 async def on_message(message, bot):
-    # TODO: I think there could be a better way.
     if message.author.id == bot.user.id:
         return
     ctx = await bot.get_context(message)
@@ -59,6 +58,4 @@ async def on_voice_state_update(member, before, after, bot):
     elif before.channel is not None and after.channel is None:
         logger.info(f"{member.name} left voice channel: {before.channel}")
     elif before.channel != after.channel:
-        logger.info(
-            f"{member.name} moved from voice channel {before.channel} to {after.channel}"
-        )
+        logger.info(f"{member.name} moved from voice channel {before.channel} to {after.channel}")

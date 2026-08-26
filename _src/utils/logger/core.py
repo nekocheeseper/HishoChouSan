@@ -11,14 +11,14 @@ class ColourFormatter(logging.Formatter):
 
     """
 
-    COLOURS = [  # noqa: RUF012
+    COLOURS = [
         (logging.DEBUG, "\x1b[40;1m"),
         (logging.INFO, "\x1b[34;1m"),
         (logging.WARNING, "\x1b[33;1m"),
         (logging.ERROR, "\x1b[31m"),
         (logging.CRITICAL, "\x1b[41m"),
     ]
-    FORMATS = {  # noqa: RUF012
+    FORMATS = {
         level: logging.Formatter(
             f"\x1b[30;1m%(asctime)s\x1b[0m {colour}%(levelname)-8s\x1b[0m \x1b[35m%(name)s\x1b[0m %(message)s",
             "%Y-%m-%d %H:%M:%S",
@@ -44,12 +44,12 @@ class DailyFileHandler(logging.FileHandler):
     def __init__(self, log_dir: str):
         self.log_dir = pathlib.Path(log_dir)
         self.log_dir.mkdir(parents=True, exist_ok=True)
-        self.current_date = datetime.datetime.now().date()  # noqa: DTZ005
+        self.current_date = datetime.datetime.now().date()
         filename = self.log_dir / f"{self.current_date}.log"
         super().__init__(filename, encoding="utf-8")
 
     def reopen_if_needed(self):
-        today = datetime.datetime.now().date()  # noqa: DTZ005
+        today = datetime.datetime.now().date()
         if today == self.current_date:
             return
         if self.stream:
@@ -62,7 +62,7 @@ class DailyFileHandler(logging.FileHandler):
         try:
             self.reopen_if_needed()
             super().emit(record)
-        except Exception:  # noqa: BLE001
+        except Exception:
             self.handleError(record)
 
 
@@ -82,7 +82,11 @@ def init(base_dir, header):
     """
     global log_header, daily_file_handler
     log_header = header
-    daily_file_handler = DailyFileHandler(log_dir=f"{base_dir}/logs/")
+
+    log_dir: pathlib.Path = pathlib.Path(base_dir) / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+
+    daily_file_handler = DailyFileHandler(log_dir=str(log_dir))
 
     # Configure the Discord.py logger to use the same file handler.
     file_handler = daily_file_handler
@@ -124,3 +128,6 @@ class Logger:
 
     def error(self, context):
         self.logger.error(context)
+
+    def critical(self, context):
+        self.logger.critical(context)

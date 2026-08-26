@@ -46,9 +46,41 @@ async def on_voice_state_update(member, before, after):
     await core.event.on_voice_state_update(member, before, after, bot)
 
 
+@bot.command()
+async def join(ctx):
+    if ctx.author.voice is None:
+        await ctx.send("你沒有在語音頻道裡。")
+        return
+
+    channel = ctx.author.voice.channel
+
+    if ctx.voice_client is not None:
+        await ctx.voice_client.move_to(channel)
+    else:
+        await channel.connect()
+
+    await ctx.send(f"已加入 {channel.name}")
+
+
+@bot.command()
+async def leave(ctx):
+    if ctx.voice_client is not None:
+        await ctx.voice_client.disconnect()
+        await ctx.send("已離開語音頻道。")
+
+
 def main():
     """Initialize and run the Discord bot."""
 
     core.init(bot)
+
+    token = core.utils.config.dotenv.get("TOKEN", "ENTER_YOURS_TOKEN", "TOKEN")
+    if token == "ENTER_YOURS_TOKEN":
+        core.start.no_config("TOKEN", "TOKEN.env")
+        core.start.can_not_start = True
+    if not core.start.can_start():
+        return
+    
     # Keep the log output format consistent.
-    bot.run(core.token(bot), log_formatter=core.utils.logger.ColourFormatter())
+    _Formatter = core.utils.logger.ColourFormatter()
+    bot.run(token, log_formatter=_Formatter)

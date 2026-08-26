@@ -1,1 +1,1 @@
-import _src.utils.logger.core as logger  # noqa: F401
+import _src.utils.logger.core as logger

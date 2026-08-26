@@ -1,7 +1,9 @@
+/config/
+/logs/
 __pycache__/
 
-*.log
-
-data/token
-
 z_tree.py
+
+*.json
+
+*.tmp.py

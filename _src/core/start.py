@@ -11,6 +11,7 @@ from discord.ext import commands
 from _src import utils
 
 logger = None
+can_not_start = False
 
 
 def init():
@@ -19,6 +20,7 @@ def init():
     logger.init("start")
 
 
+# Deprecated
 def token(bot):
     """Load the bot token from the data directory."""
     with open(bot.base_dir / "data" / "token", "r") as f:
@@ -49,3 +51,15 @@ async def setup_hook(bot):
 
     synced = await bot.tree.sync()
     logger.info(f"Synced {len(synced)} slash commands")
+
+
+def no_config(name, file):
+    logger.warning(f"Missing configuration: {name}. Please configure it in {file}.")
+
+
+def can_start():
+    global can_not_start
+    if can_not_start:
+        logger.critical("Required configuration is missing. The bot cannot start.")
+        return False
+    return True

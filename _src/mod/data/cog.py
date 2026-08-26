@@ -85,9 +85,12 @@ class _data(commands.Cog):
 
     @app_commands.command(name="delet_user_data")
     async def delet_user_data(
-        self, interaction: discord.Interaction, who: discord.User | None = None
+        self, interaction: discord.Interaction, who: discord.Member | None = None
     ):
         user = who or interaction.user
+        if interaction.guild is None:
+            await interaction.response.send_message("?")
+            return
         if (
             user.id != interaction.user.id
             and interaction.user.id != interaction.guild.owner_id
@@ -103,8 +106,46 @@ class _data(commands.Cog):
             )
             return
         view = DeleteUserDataView(interaction, user)
+        await interaction.response.send_message(content=view.get_message(), view=view)
+
+    @app_commands.command(name="set_user_data")
+    async def set_data(
+        self,
+        interaction: discord.Interaction,
+        key: str,
+        value: str,
+        who: discord.Member | None = None,
+    ):
+        if interaction.guild is None:
+            await interaction.response.send_message(
+                "?",
+            )
+            return
+        user = who or interaction.user
+        if interaction.user.id != interaction.guild.owner_id:
+            await interaction.response.send_message(
+                "你沒有權限使用這個指令。",
+                ephemeral=True,
+            )
+            return
+        user_id = str(user.id)
+        if user_id not in data.data:
+            await interaction.response.send_message(
+                "這個使用者沒有個人資料。",
+                ephemeral=True,
+            )
+            return
+        if key not in data.data[user_id]:
+            await interaction.response.send_message(
+                f"不存在的資料欄位：`{key}`",
+                ephemeral=True,
+            )
+            return
+        old = data.data[user_id][key]
+        data.data[user_id][key] = value
         await interaction.response.send_message(
-            content=view.get_message(), view=view, ephemeral=True
+            f"已設定 {user.display_name} 的資料："
+            f"{key} : {old} -> {value}"
         )
 
 

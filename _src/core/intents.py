@@ -7,7 +7,8 @@ def intents():
     intents = discord.Intents.default()
     intents.message_content = True
 
-    # TODO: XD
+    # TODO
     # intents = discord.Intents.none()
+    # intents.guilds = ...
 
     return intents
