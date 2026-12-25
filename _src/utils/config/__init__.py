@@ -1,5 +1,7 @@
-from .config import Config
+from .errors import ConfigError
+from .loader import ConfigLoader
 
 __all__ = [
-    "Config",
+    "ConfigError",
+    "ConfigLoader",
 ]

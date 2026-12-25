@@ -1,84 +1,39 @@
-import pathlib
+import logging
+from dataclasses import dataclass, field
 
-from _src.utils.config import Config
+import discord
 
-
-class Core_Config:
-    def __init__(self) -> None:
-        self.main: Main = Main()
-        self.core: Core = Core()
-        self.event: Event = Event()
-        self.intents: Intents = Intents()
-        self.start: Start = Start()
+from _src.utils.config import ConfigError
 
 
-class Main:
-    def __init__(self) -> None:
-        self.command_prefix = Config.Dotenv.get("command_prefix", "\\", "app")
-        self.developers_id: list[int] = Config.Json.get("developers_id", [], "app")
-        self.token = Config.Dotenv.get("TOKEN", "ENTER_YOURS_TOKEN", "TOKEN")
-        if self.token == "ENTER_YOURS_TOKEN":
-            raise ValueError("Discord bot token has not been configured")
+def _default_intents() -> list[str]:
+    return ["guilds", "messages", "reactions", "voice_states"]
 
 
-class Core:
-    def __init__(self) -> None:
-        self.logger_level = Config.Dotenv.get("logger_level", "INFO", "app")
+@dataclass(frozen=True)
+class AppConfig:
+    """config/app.json"""
+
+    command_prefix: str = "\\"
+    logger_level: str = "INFO"
+    developer_ids: list[int] = field(default_factory=list[int])
+    # 要開啟的 intents,名稱與 discord.Intents 的屬性相同
+    intents: list[str] = field(default_factory=_default_intents)
+    # 不要載入的模組,例如 "system.event_log"
+    disabled_extensions: list[str] = field(default_factory=list[str])
+    # 啟動時是否向 Discord 同步斜線指令
+    sync_on_start: bool = True
+
+    def __post_init__(self) -> None:
+        unknown = [name for name in self.intents if name not in discord.Intents.VALID_FLAGS]
+        if unknown:
+            raise ConfigError(f"app.json: 不認識的 intents: {', '.join(unknown)}")
+        if self.logger_level.upper() not in logging.getLevelNamesMapping():
+            raise ConfigError(f"app.json: 不認識的 logger_level: {self.logger_level}")
 
 
-class Event:
-    def __init__(self) -> None:
-        self.event_log = str(Config.Dotenv.get("event_log", "True", "app")).strip().lower() == "true"
+@dataclass(frozen=True)
+class TokenConfig:
+    """config/TOKEN.env"""
 
-
-class Start:
-    def __init__(self) -> None:
-        cog_root: list[str] = [
-            str(pathlib.Path("_src/admin")),
-            str(pathlib.Path("_src/core")),
-            str(pathlib.Path("_src/system")),
-            str(pathlib.Path("_src/models")),
-        ]
-        self.cog_root = Config.Json.get("cog_root", cog_root, "app")
-
-
-class Intents:
-    def __init__(self) -> None:
-        defult: dict[str, bool] = {
-            "guilds": False,
-            "members": False,
-            "moderation": False,
-            "bans": False,
-            "emojis": False,
-            "emojis_and_stickers": False,
-            "expressions": False,
-            "integrations": False,
-            "webhooks": False,
-            "invites": False,
-            "voice_states": False,
-            "presences": False,
-            "messages": False,
-            "guild_messages": False,
-            "dm_messages": False,
-            "reactions": False,
-            "guild_reactions": False,
-            "dm_reactions": False,
-            "typing": False,
-            "guild_typing": False,
-            "dm_typing": False,
-            "message_content": False,
-            "guild_scheduled_events": False,
-            "auto_moderation": False,
-            "auto_moderation_configuration": False,
-            "auto_moderation_execution": False,
-            "polls": False,
-            "guild_polls": False,
-            "dm_polls": False,
-        }
-        self.intents: dict[str, bool] = defult.copy()
-
-        for key, value in defult.items():
-            raw: str = str(Config.Dotenv.get(key, str(value), "intents")).strip().lower()
-            if raw not in ("true", "false"):
-                raise ValueError(f"Invalid boolean value for intent '{key}': {raw}")
-            self.intents[key] = raw == "true"
+    token: str = field(repr=False)

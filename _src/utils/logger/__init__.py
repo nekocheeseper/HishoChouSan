@@ -1,7 +1,6 @@
-from .logger import ColourFormatter, Logger, Logger_Template
+from .setup import get_logger, setup_logging
 
 __all__ = [
-    "ColourFormatter",
-    "Logger",
-    "Logger_Template",
+    "get_logger",
+    "setup_logging",
 ]

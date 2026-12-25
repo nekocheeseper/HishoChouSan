@@ -1,43 +1,35 @@
 import pathlib
-import subprocess
-import sys
-import time
 
-from _src.core import core
-from _src.utils.discord import Bot
+import discord
 
-print()
+from _src.core import AppConfig, Bot, TokenConfig
+from _src.utils.config import ConfigError, ConfigLoader
+from _src.utils.logger import get_logger, setup_logging
+
+# run.bat 收到這個數字時會重新啟動
+RESTART_CODE: int = 42
+
+log = get_logger("app")
 
 
-class Main:
-    def __init__(self, base_dir: str | pathlib.Path) -> None:
-        self.base_dir: pathlib.Path = pathlib.Path(base_dir)
-        self.core = core.Core(self.base_dir)
-        self.result: bool
-        self.bot: Bot
-        self.start_time: float = time.perf_counter()
-        self.init()
+def run(base_dir: pathlib.Path) -> int:
+    """啟動 bot,直到關閉才返回。回傳值是程式的 exit code。"""
+    loader = ConfigLoader(base_dir / "config")
+    try:
+        config = loader.json("app", AppConfig)
+        secret = loader.env("TOKEN", TokenConfig)
+    except ConfigError as e:
+        print(f"設定錯誤: {e}")
+        return 1
 
-    def init(self) -> None:
-        self.result = self.core.result
-        if not self.result:
-            return
-        self.result = self.core.init()
-        if not self.result:
-            return
-        self.config = self.core.config.main
-        self.bot = Bot(command_prefix=self.config.command_prefix, help_command=None, intents=self.core.intents)
-        self.bot.struct["start_time"] = self.start_time
-        self.bot.struct["restart_requested"] = False
-        self.bot.struct["config"] = self.core.config
-        self.bot.struct["base_dir"] = self.base_dir
-        self.bot.developers_id = self.config.developers_id
-        self.bot.setup_hook = self._setup_hook
-
-    async def _setup_hook(self) -> None:
-        await self.core.start.setup_hook(self.bot, self.base_dir)
-
-    def run(self) -> None:
-        self.bot.run(self.config.token, log_formatter=self.core.log_formatter)
-        if self.bot.struct.get("restart_requested", False):
-            subprocess.Popen([sys.executable, sys.argv[0], *sys.argv[1:]])
+    setup_logging(base_dir / "logs", config.logger_level)
+    bot = Bot(config, base_dir)
+    try:
+        bot.run(secret.token, log_handler=None)
+    except discord.LoginFailure:
+        log.error("登入失敗,請檢查 config/TOKEN.env 的 token。")
+        return 1
+    except discord.PrivilegedIntentsRequired:
+        log.error("請到 Discord Developer Portal 開啟 app.json 使用的 Privileged Intents。")
+        return 1
+    return RESTART_CODE if bot.restart_requested else 0
