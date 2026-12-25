@@ -1,0 +1,194 @@
+# HishoChouSan
+
+A modular Discord bot framework built on [discord.py](https://github.com/Rapptz/discord.py).
+The core takes care of configuration, logging, data storage, extension loading and error handling,
+so each feature can live in its own self-contained extension.
+
+## Status
+
+Early development. The project was rebuilt from scratch in version 0.5.0; see [CHANGELOG.md](CHANGELOG.md).
+
+## Features
+
+- **Automatic extension loading**: every package under `_src/models/<category>/<name>/` is found and loaded at startup.
+  A broken extension is logged and skipped without stopping the others.
+- **Extension management from Discord**: list, load, unload and reload extensions with slash commands, no restart needed.
+- **Restart and shutdown commands**: `/restart` and `/close`, limited to the developers listed in the config.
+- **Typed configuration**: `config/app.json` and `config/TOKEN.env` are read into dataclasses and type-checked.
+  Missing files are generated with default values on the first run, and existing files are never overwritten.
+- **Data storage**: a small key/record `Store` interface, currently backed by one JSON file per store with safe (atomic) writes.
+- **Logging**: colored console output plus one log file per day in `logs/`. discord.py's own logs go to the same place.
+- **Shared error handling**: slash command errors (cooldowns, missing permission, unexpected exceptions) are answered
+  and logged in one place, so extensions don't need their own handlers.
+- **Event log extension**: writes messages, reactions, status changes and voice channel moves to the log.
+
+## Requirements
+
+- Python 3.13 (the code uses Python 3.12+ syntax, and `run.bat` points to Python 3.13)
+- [discord.py](https://pypi.org/project/discord.py/)
+- [python-dotenv](https://pypi.org/project/python-dotenv/)
+
+## Installation
+
+```bash
+git clone https://github.com/nekocheeseper/HishoChouSan.git
+cd HishoChouSan
+pip install discord.py python-dotenv
+```
+
+## Configuration
+
+Run the bot once. It creates `config/app.json` and `config/TOKEN.env`, then stops and asks for the token.
+
+### `config/TOKEN.env`
+
+Put your bot token from the [Discord Developer Portal](https://discord.com/developers/applications) here:
+
+```env
+TOKEN='your-bot-token'
+```
+
+### `config/app.json`
+
+Generated with these defaults:
+
+```json
+{
+    "command_prefix": "\\",
+    "logger_level": "INFO",
+    "developer_ids": [],
+    "intents": ["guilds", "messages", "reactions", "voice_states"],
+    "disabled_extensions": [],
+    "sync_on_start": true
+}
+```
+
+| Key | Description |
+| --- | --- |
+| `command_prefix` | Prefix for text commands. |
+| `logger_level` | Log level: `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. |
+| `developer_ids` | Discord user IDs allowed to use developer-only commands. |
+| `intents` | Gateway intents to enable, named as the attributes of `discord.Intents`. |
+| `disabled_extensions` | Extensions to skip at startup, e.g. `"system.event_log"`. |
+| `sync_on_start` | Whether to sync slash commands with Discord on startup. |
+
+Privileged intents such as `presences`, `members` and `message_content` must also be turned on in the
+Developer Portal, or the bot refuses to start. For example, the event log only records status changes
+when `presences` is enabled.
+
+Unknown keys, wrong types and unknown intents or log levels are reported with a clear error at startup.
+
+## Running
+
+On Windows:
+
+```bat
+run.bat
+```
+
+`run.bat` uses `%LOCALAPPDATA%\Programs\Python\Python313\python.exe`. Edit that path if Python is installed elsewhere.
+When the bot exits with code `42` (the `/restart` command), `run.bat` starts it again.
+
+On any system:
+
+```bash
+python run.py
+```
+
+Without `run.bat`, `/restart` only stops the bot, since nothing starts it again.
+
+## Commands
+
+| Command | Who can use it | Description |
+| --- | --- | --- |
+| `/extension list` | Everyone | Show loaded extensions, 10 per page. |
+| `/extension load <name>` | Developers | Load an extension. |
+| `/extension unload <name>` | Developers | Unload an extension. The extension manager itself can't be unloaded. |
+| `/extension reload <name>` | Developers | Reload an extension. |
+| `/restart` | Developers | Restart the bot (with `run.bat`). |
+| `/close` | Developers | Shut the bot down. |
+
+Extension names autocomplete. After loading or unloading, the command tree is synced again;
+press Ctrl + R in Discord if the commands don't update.
+
+## Writing an extension
+
+An extension is a package at `_src/models/<category>/<name>/` with a `setup` function in its `__init__.py`.
+Its name is `<category>.<name>`, for example `system.restart`.
+
+```python
+# _src/models/fun/ping/__init__.py
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from _src.core import Bot, developer_only
+from _src.utils.logger import get_logger
+
+log = get_logger("ping")
+
+
+class Ping(commands.Cog):
+    def __init__(self, bot: Bot) -> None:
+        self.bot = bot
+        self.store = bot.data.store("ping")  # data/ping.json
+
+    @app_commands.command(description="Reply with pong")
+    async def ping(self, interaction: discord.Interaction) -> None:
+        record = await self.store.update(interaction.user.id, lambda r: r.update(count=r.get("count", 0) + 1))
+        await interaction.response.send_message(f"Pong! ({record['count']})")
+
+    @app_commands.command(description="Developers only")
+    @developer_only()
+    async def secret(self, interaction: discord.Interaction) -> None:
+        await interaction.response.send_message("Hi, developer.", ephemeral=True)
+
+
+async def setup(bot: Bot) -> None:
+    await bot.add_cog(Ping(bot))
+```
+
+What the core gives an extension:
+
+- `bot.config`: the loaded `AppConfig`.
+- `bot.data.store(name)`: a `Store` saved at `data/<name>.json`, with `get`, `all`, `set`, `update` and `delete`.
+  Records are copies, so changes are saved only through `set()` or `update()`.
+- `get_logger(name)`: a logger named `bot.<name>` that writes to the console and the daily log file.
+- `developer_only()`: a check that limits a slash command to `developer_ids`.
+- Errors raised in slash commands are handled by the core.
+
+## Project structure
+
+```text
+HishoChouSan/
+├── _src/
+│   ├── app/
+│   │   └── main.py              # Entry point: loads config, sets up logging, runs the bot
+│   ├── core/
+│   │   ├── bot.py               # Bot class: loads extensions, syncs commands, restart
+│   │   ├── checks.py            # developer_only() check
+│   │   ├── config.py            # AppConfig (app.json) and TokenConfig (TOKEN.env)
+│   │   ├── errors.py            # Shared slash command error handler
+│   │   └── extensions.py        # Finds extensions under _src/models/
+│   ├── models/
+│   │   └── system/
+│   │       ├── event_log/        # Logs Discord events
+│   │       ├── extension_manager/ # /extension commands
+│   │       └── restart/          # /restart and /close
+│   └── utils/
+│       ├── config/              # Reads .env and .json files into dataclasses
+│       ├── data/                # Store interface and JSON storage
+│       └── logger/              # Console and daily file logging
+├── config/                      # Generated on first run (git-ignored)
+├── data/                        # Stored data (git-ignored)
+├── logs/                        # Daily log files (git-ignored)
+├── CHANGELOG.md
+├── LICENSE
+├── README.md
+├── run.bat
+└── run.py
+```
+
+## License
+
+[MIT License](LICENSE).
