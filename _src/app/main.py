@@ -6,8 +6,7 @@ from _src.core import AppConfig, Bot, TokenConfig
 from _src.utils.config import ConfigError, ConfigLoader
 from _src.utils.logger import get_logger, setup_logging
 
-# run.bat 收到這個數字時會重新啟動
-RESTART_CODE: int = 42
+from .launcher import RESTART_CODE
 
 log = get_logger("app")
 

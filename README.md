@@ -13,7 +13,7 @@ Early development. The project was rebuilt from scratch in version 0.5.0; see [C
 - **Automatic extension loading**: every package under `_src/models/<category>/<name>/` is found and loaded at startup.
   A broken extension is logged and skipped without stopping the others.
 - **Extension management from Discord**: list, load, unload and reload extensions with slash commands, no restart needed.
-- **Restart and shutdown commands**: `/restart` and `/close`, limited to the developers listed in the config.
+- **Restart and shutdown commands**: `/system restart` and `/system close`, limited to the developers listed in the config.
 - **Typed configuration**: `config/app.json` and `config/TOKEN.env` are read into dataclasses and type-checked.
   Missing files are generated with default values on the first run, and existing files are never overwritten.
 - **Data storage**: a small key/record `Store` interface, currently backed by one JSON file per store with safe (atomic) writes.
@@ -66,7 +66,7 @@ Generated with these defaults:
 | Key | Description |
 | --- | --- |
 | `command_prefix` | Prefix for text commands. |
-| `logger_level` | Log level: `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. |
+| `logger_level` | Log level: `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. discord.py's own logs never go below `INFO`. |
 | `developer_ids` | Discord user IDs allowed to use developer-only commands. |
 | `intents` | Gateway intents to enable, named as the attributes of `discord.Intents`. |
 | `disabled_extensions` | Extensions to skip at startup, e.g. `"system.event_log"`. |
@@ -74,7 +74,7 @@ Generated with these defaults:
 
 Privileged intents such as `presences`, `members` and `message_content` must also be turned on in the
 Developer Portal, or the bot refuses to start. For example, the event log only records status changes
-when `presences` is enabled.
+when both `presences` and `members` are enabled.
 
 Unknown keys, wrong types and unknown intents or log levels are reported with a clear error at startup.
 
@@ -87,7 +87,6 @@ run.bat
 ```
 
 `run.bat` uses `%LOCALAPPDATA%\Programs\Python\Python313\python.exe`. Edit that path if Python is installed elsewhere.
-When the bot exits with code `42` (the `/restart` command), `run.bat` starts it again.
 
 On any system:
 
@@ -95,26 +94,27 @@ On any system:
 python run.py
 ```
 
-Without `run.bat`, `/restart` only stops the bot, since nothing starts it again.
+Both ways run the bot in a child process and start it again after `/system restart`.
 
 ## Commands
 
 | Command | Who can use it | Description |
 | --- | --- | --- |
-| `/extension list` | Everyone | Show loaded extensions, 10 per page. |
-| `/extension load <name>` | Developers | Load an extension. |
-| `/extension unload <name>` | Developers | Unload an extension. The extension manager itself can't be unloaded. |
-| `/extension reload <name>` | Developers | Reload an extension. |
-| `/restart` | Developers | Restart the bot (with `run.bat`). |
-| `/close` | Developers | Shut the bot down. |
+| `/system restart` | Developers | Restart the bot. |
+| `/system close` | Developers | Shut the bot down. |
+| `/system extension list` | Developers | Show loaded extensions, 10 per page. |
+| `/system extension load <name>` | Developers | Load an extension. |
+| `/system extension unload <name>` | Developers | Unload an extension. `system.control` itself can't be unloaded. |
+| `/system extension reload <name>` | Developers | Reload an extension. |
 
+In servers, `/system` is only shown to administrators by default.
 Extension names autocomplete. After loading or unloading, the command tree is synced again;
 press Ctrl + R in Discord if the commands don't update.
 
 ## Writing an extension
 
 An extension is a package at `_src/models/<category>/<name>/` with a `setup` function in its `__init__.py`.
-Its name is `<category>.<name>`, for example `system.restart`.
+Its name is `<category>.<name>`, for example `system.control`.
 
 ```python
 # _src/models/fun/ping/__init__.py
@@ -163,7 +163,8 @@ What the core gives an extension:
 HishoChouSan/
 ├── _src/
 │   ├── app/
-│   │   └── main.py              # Entry point: loads config, sets up logging, runs the bot
+│   │   ├── launcher.py          # Runs the bot in a child process and restarts it
+│   │   └── main.py              # Loads config, sets up logging, runs the bot
 │   ├── core/
 │   │   ├── bot.py               # Bot class: loads extensions, syncs commands, restart
 │   │   ├── checks.py            # developer_only() check
@@ -172,9 +173,8 @@ HishoChouSan/
 │   │   └── extensions.py        # Finds extensions under _src/models/
 │   ├── models/
 │   │   └── system/
-│   │       ├── event_log/        # Logs Discord events
-│   │       ├── extension_manager/ # /extension commands
-│   │       └── restart/          # /restart and /close
+│   │       ├── control/         # /system commands
+│   │       └── event_log/       # Logs Discord events
 │   └── utils/
 │       ├── config/              # Reads .env and .json files into dataclasses
 │       ├── data/                # Store interface and JSON storage

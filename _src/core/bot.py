@@ -1,5 +1,6 @@
 import pathlib
 import time
+from typing import Any
 
 import discord
 from discord.ext import commands
@@ -28,7 +29,12 @@ class Bot(commands.Bot):
         self.tree.error(on_app_command_error)
 
     async def setup_hook(self) -> None:
-        for name in discover():
+        names = discover()
+        for name in self.config.disabled_extensions:
+            if name not in names:
+                log.warning("disabled_extensions 裡的模組不存在: %s", name)
+
+        for name in names:
             if name in self.config.disabled_extensions:
                 log.info("略過模組: %s", name)
                 continue
@@ -40,8 +46,17 @@ class Bot(commands.Bot):
                 log.exception("模組載入失敗: %s", name)
 
         if self.config.sync_on_start:
+            await self.sync_commands()
+
+    async def sync_commands(self) -> bool:
+        """向 Discord 同步斜線指令。失敗時只記錄,不影響 bot 運作。"""
+        try:
             synced = await self.tree.sync()
-            log.info("已同步 %d 個斜線指令", len(synced))
+        except Exception:
+            log.exception("斜線指令同步失敗")
+            return False
+        log.info("已同步 %d 個斜線指令", len(synced))
+        return True
 
     async def on_ready(self) -> None:
         # 重新連線時也會觸發 on_ready,只有第一次要記錄啟動時間
@@ -50,10 +65,16 @@ class Bot(commands.Bot):
         log.info("以 %s 登入,啟動花費 %.2f 秒", self.user, time.perf_counter() - self._started_at)
         self._started_at = None
 
+    async def on_command_error(self, context: commands.Context[Any], exception: commands.CommandError, /) -> None:
+        # 一般訊息也可能剛好以前綴開頭,不是真的要用指令
+        if isinstance(exception, commands.CommandNotFound):
+            return
+        await super().on_command_error(context, exception)
+
     def is_developer(self, user_id: int) -> bool:
         return user_id in self.config.developer_ids
 
     async def restart(self) -> None:
-        """關閉 bot,並由 run.bat 重新啟動。"""
+        """關閉 bot,並由 launcher 重新啟動。"""
         self.restart_requested = True
         await self.close()

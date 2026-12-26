@@ -1,7 +1,7 @@
 """
 模組的位置規則:_src/models/<分類>/<模組>/__init__.py
 
-模組名稱是「分類.模組」,例如 "system.restart"。
+模組名稱是「分類.模組」,例如 "system.control"。
 """
 
 import pathlib
@@ -19,5 +19,5 @@ def discover() -> list[str]:
 
 
 def import_path(name: str) -> str:
-    """system.restart -> _src.models.system.restart"""
+    """system.control -> _src.models.system.control"""
     return f"{PACKAGE}.{name}"

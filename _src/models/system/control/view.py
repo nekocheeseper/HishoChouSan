@@ -29,8 +29,12 @@ class ExtensionListView(discord.ui.View):
         await interaction.response.edit_message(content=self.content(), view=self)
 
     async def on_timeout(self) -> None:
-        if self.message is not None:
+        if self.message is None:
+            return
+        try:
             await self.message.edit(view=None)
+        except discord.HTTPException:
+            pass  # 訊息可能已經被刪除
 
     @discord.ui.button(label="上一頁", style=discord.ButtonStyle.secondary)
     async def previous(self, interaction: discord.Interaction, button: discord.ui.Button[Self]) -> None:
