@@ -1,26 +1,48 @@
 # Changelog 
 
+English | [繁體中文](docs/CHANGELOG.zh-TW.md)
+
 All changes to this project will be documented in this file.
 
 ---
 
-## [Unreleased]
+## [0.6.0] - 2026-12-27
+
+AI chat is back, now running on a local Ollama model, and all management commands live under `/system`.
+
+**When upgrading from 0.5.0**
+
+- Delete `command_prefix` from `config/app.json`, or the bot will not start.
+- If `disabled_extensions` lists `system.restart` or `system.extension_manager`, replace it with `system.control`.
+- Use Python 3.13 or newer, and install the `ollama` package for AI chat.
 
 ### Added
-- `ai.chat` extension: chat with a local Ollama model using `\`, `/chat`, mentions or direct messages, with `/chat_reset`
-- Mentions are answered only when the message is addressed to the bot
-- Separate personas and conversations for developers (secretary) and everyone else (community member)
-- Proactive chat that follows topics: joins or skips each topic as a whole, with `/speak` switches and `config/speak.json`
-- Echoing of `?` and single emoji, and number counting, with `/speak echo`
-- Optional approval by direct message before replies and proactive messages are sent
-- `config/ai.json` for the model, personas and chat settings
-- `bot.configs` so extensions can load their own config files
+- AI chat (`ai.chat`): talk to the bot with `\`, `/chat`, a mention or a direct message, and start over with `/chat_reset`
+- When mentioned, the bot replies only if the message is really meant for it
+- Two personas with separate conversations: a secretary for developers, a community member for everyone else
+- Proactive chat: the bot can join a topic by itself and stay until it ends. Switch it with `/speak`
+- Echoing of `?` and single emoji, and number counting. Switch them with `/speak echo`
+- Approval by direct message before the bot's replies and proactive messages are sent
+- `config/ai.json` for the model and personas, `config/speak.json` for the timing of proactive chat
+- `bot.configs`, so extensions can have their own config files
+- Traditional Chinese README and changelog in `docs/`
+
+### Changed
+- `/restart`, `/close` and `/extension` moved to `/system restart`, `/system close` and `/system extension`
+- `/system` is shown only to administrators by default, and `/system extension list` is now for developers only
+- Restarting works on any system, not only with `run.bat`
 
 ### Fixed
-- `/system extension reload` now explains the cause when a config file is invalid
+- The bot still starts when syncing slash commands fails
+- `/system extension` commands now say so when only the sync failed, and `reload` explains what is wrong in a config file
+- Saving a record that is not a dict is rejected, instead of making the data file unreadable after a restart
+- Data files are safer against power cuts, and against other programs briefly locking them on Windows
+- Unknown names in `disabled_extensions` now give a warning
+- Warnings from other libraries are now written to the log files
+- discord.py's `DEBUG` logs are no longer recorded, since they can contain messages and tokens
 
 ### Removed
-- `command_prefix` in `app.json`; delete the line from existing files, or the bot will not start
+- `command_prefix` and text commands; the bot now uses slash commands only
 
 ---
 

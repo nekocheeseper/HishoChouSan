@@ -1,37 +1,40 @@
 # HishoChouSan
 
-A modular Discord bot framework built on [discord.py](https://github.com/Rapptz/discord.py).
-The core takes care of configuration, logging, data storage, extension loading and error handling,
-so each feature can live in its own self-contained extension.
+English | [繁體中文](docs/README.zh-TW.md)
+
+A modular Discord bot built on [discord.py](https://github.com/Rapptz/discord.py).
+The core handles configuration, logging, data storage, extension loading and errors,
+so each feature can live in its own extension.
 
 ## Status
 
-Early development. The project was rebuilt from scratch in version 0.5.0; see [CHANGELOG.md](CHANGELOG.md).
+Early development. The project was rebuilt from scratch in version 0.5.0, and AI chat came back in 0.6.0.
+See [CHANGELOG.md](CHANGELOG.md) for details.
 
 ## Features
 
-- **Automatic extension loading**: every package under `_src/models/<category>/<name>/` is found and loaded at startup.
-  A broken extension is logged and skipped without stopping the others.
-- **Extension management from Discord**: list, load, unload and reload extensions with slash commands, no restart needed.
-- **Restart and shutdown commands**: `/system restart` and `/system close`, limited to the developers listed in the config.
-- **Typed configuration**: `config/app.json` and `config/TOKEN.env` are read into dataclasses and type-checked.
-  Missing files are generated with default values on the first run, and existing files are never overwritten.
-- **Data storage**: a small key/record `Store` interface, currently backed by one JSON file per store with safe (atomic) writes.
-- **Logging**: colored console output plus one log file per day in `logs/`. discord.py's own logs go to the same place.
-- **Shared error handling**: slash command errors (cooldowns, missing permission, unexpected exceptions) are answered
-  and logged in one place, so extensions don't need their own handlers.
 - **AI chat**: talk to a local [Ollama](https://ollama.com/) model with `\`, `/chat`, a mention or a direct message.
-  The bot is a secretary to its developers and a regular community member to everyone else.
-- **Proactive chat**: in channels you enable, the bot can join a topic, follow it until it ends and then leave.
-  Drafts can be sent to you for approval first.
-- **Event log extension**: writes messages, reactions, status changes and voice channel moves to the log.
+  The bot is a secretary to its developers and a community member to everyone else.
+- **Proactive chat**: in channels you choose, the bot can join a topic and stay until it ends.
+  You can approve each message before it is sent.
+- **Automatic extension loading**: extensions under `_src/models/` are found and loaded at startup.
+  If one is broken, the others still work.
+- **Management from Discord**: load, unload and reload extensions, or restart and shut down the bot, with `/system`.
+- **Checked configuration**: config files are created with default values on the first run and checked every time they are read.
+  Existing files are never overwritten.
+- **Data storage**: a simple `Store` interface that saves to JSON files. An interrupted write doesn't damage existing data.
+- **Logging**: colored console output, plus one file per day in `logs/`. This includes logs from discord.py
+  and warnings from other libraries.
+- **Shared error handling**: the core answers and logs slash command errors, so extensions don't have to.
+- **Event log**: records who sent a message (not its content), reactions, status changes and voice channel moves.
 
 ## Requirements
 
-- Python 3.13 (the code uses Python 3.12+ syntax, and `run.bat` points to Python 3.13)
+- Python 3.13 or newer (`run.bat` points to Python 3.13)
 - [discord.py](https://pypi.org/project/discord.py/)
 - [python-dotenv](https://pypi.org/project/python-dotenv/)
-- [ollama](https://pypi.org/project/ollama/) (Python package), plus a running Ollama with a downloaded model, for AI chat
+- [ollama](https://pypi.org/project/ollama/) (Python package), plus a running [Ollama](https://ollama.com/) with a downloaded model, for AI chat.
+  If you don't need it, add `"ai.chat"` to `disabled_extensions`.
 
 ## Installation
 
@@ -39,6 +42,12 @@ Early development. The project was rebuilt from scratch in version 0.5.0; see [C
 git clone https://github.com/nekocheeseper/HishoChouSan.git
 cd HishoChouSan
 pip install discord.py python-dotenv ollama
+```
+
+For AI chat, also download the default model, or set another one in `config/ai.json`:
+
+```bash
+ollama pull ministral-3:8b-instruct-2512-q4_K_M
 ```
 
 ## Configuration
@@ -70,7 +79,7 @@ Generated with these defaults:
 | Key | Description |
 | --- | --- |
 | `logger_level` | Log level: `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. discord.py's own logs never go below `INFO`. |
-| `developer_ids` | Discord user IDs allowed to use developer-only commands. |
+| `developer_ids` | Discord user IDs allowed to use developer-only commands. The first one also approves AI chat replies. |
 | `intents` | Gateway intents to enable, named as the attributes of `discord.Intents`. |
 | `disabled_extensions` | Extensions to skip at startup, e.g. `"system.event_log"`. |
 | `sync_on_start` | Whether to sync slash commands with Discord on startup. |
@@ -83,40 +92,43 @@ when both `presences` and `members` are enabled.
 
 Created the first time the `ai.chat` extension loads.
 
-| Key | Description |
-| --- | --- |
-| `host` | Address of the Ollama server. |
-| `model` | Ollama model name, as shown by `ollama list`. |
-| `prefix` | Text that starts a chat message in servers. Not needed in direct messages. |
-| `secretary_persona` | Who the bot is when talking to users in `developer_ids`. |
-| `member_persona` | Who the bot is when talking to everyone else. |
-| `history_limit` | Messages kept per conversation. When exceeded, the older half is dropped. |
-| `context_tokens` | How much text the model can read at once. Larger is slower and uses more memory. |
-| `max_reply_tokens` | Maximum length of one reply. |
-| `temperature` | Higher is more varied, lower is more predictable. |
-| `num_thread` | CPU threads Ollama uses; `0` lets Ollama decide. More is not always faster. |
-| `keep_alive` | How long Ollama keeps an idle model in memory. |
+| Key | Default | Description |
+| --- | --- | --- |
+| `host` | `http://127.0.0.1:11434` | Address of the Ollama server. |
+| `model` | `ministral-3:8b-instruct-2512-q4_K_M` | Ollama model name, as shown by `ollama list`. |
+| `prefix` | `\` | Text that starts a chat message in servers. Not needed in direct messages. |
+| `secretary_persona` | (in Chinese) | Who the bot is when talking to users in `developer_ids`. |
+| `member_persona` | (in Chinese) | Who the bot is when talking to everyone else. |
+| `history_limit` | `20` | Messages kept per conversation. When exceeded, the older half is dropped. |
+| `context_tokens` | `4096` | How much text the model can read at once. Larger is slower and uses more memory. |
+| `max_reply_tokens` | `512` | Maximum length of one reply. |
+| `temperature` | `0.7` | Higher is more varied, lower is more predictable. |
+| `num_thread` | `4` | CPU threads Ollama uses; `0` lets Ollama decide. More is not always faster. |
+| `keep_alive` | `30m` | How long Ollama keeps an idle model in memory. |
 
 ### `config/speak.json`
 
 Timing of proactive chat, in seconds. Also created when `ai.chat` first loads.
 
-| Key | Description |
-| --- | --- |
-| `topic_gap` | Silence that ends a topic. |
-| `min_messages` | Messages needed before the bot decides whether to join a topic. |
-| `join_delay` | Pause in the chat before making that decision. |
-| `reply_delay` | Pause before continuing a topic it has joined. |
-| `cooldown` | After speaking, how long it won't join another topic by itself. |
-| `remember` | Recent messages kept in memory per channel. |
-| `confirm_timeout` | How long a draft waits for approval before it is dropped. |
-| `echo_chance` | Chance (0 to 1) of repeating a `?` or emoji that only one person sent. |
-| `echo_cooldown` | After repeating one, how long before repeating again. |
-| `echo_delay` | Pause before echoing or counting. |
+| Key | Default | Description |
+| --- | --- | --- |
+| `topic_gap` | `300` | Silence that ends a topic. |
+| `min_messages` | `3` | Messages needed before the bot decides whether to join a topic. |
+| `join_delay` | `20` | Pause in the chat before making that decision. |
+| `reply_delay` | `8` | Pause before continuing a topic it has joined. |
+| `cooldown` | `600` | After speaking, how long it won't join another topic by itself. |
+| `remember` | `15` | Recent messages kept in memory per channel. |
+| `confirm_timeout` | `600` | How long a draft waits for approval before it is dropped. |
+| `echo_chance` | `0.5` | Chance (0 to 1) of repeating a `?` or emoji that only one person sent. |
+| `echo_cooldown` | `60` | After repeating one, how long before repeating again. |
+| `echo_delay` | `2` | Pause before echoing or counting. |
 
 After editing either file, run `/system extension reload ai.chat`; no restart is needed.
 
-Unknown keys, wrong types and unknown intents or log levels are reported with a clear error at startup.
+### Config errors
+
+If a key, type or value is wrong, the bot tells you which one. A mistake in `app.json` or `TOKEN.env`
+stops the bot from starting; a mistake in `ai.json` or `speak.json` only keeps `ai.chat` from loading.
 
 ## Running
 
@@ -134,7 +146,7 @@ On any system:
 python run.py
 ```
 
-Both ways run the bot in a child process and start it again after `/system restart`.
+`/system restart` works either way.
 
 ## Commands
 
@@ -154,9 +166,9 @@ Both ways run the bot in a child process and start it again after `/system resta
 | `/system extension unload <name>` | Developers | Unload an extension. `system.control` itself can't be unloaded. |
 | `/system extension reload <name>` | Developers | Reload an extension. |
 
-In servers, `/system` is only shown to administrators by default.
-Extension names autocomplete. After loading or unloading, the command tree is synced again;
-press Ctrl + R in Discord if the commands don't update.
+In servers, `/system` and `/speak` are only shown to administrators by default.
+Extension names autocomplete. If the commands don't update after loading, unloading or reloading an extension,
+press Ctrl + R in Discord.
 
 ## AI chat
 
@@ -164,37 +176,52 @@ press Ctrl + R in Discord if the commands don't update.
 \What should I bring to the dentist tomorrow?
 ```
 
-- Starting a message with `\`, using `/chat`, or sending a direct message always gets a reply.
-  In servers, `\` needs the `message_content` intent, both in `app.json` and in the Developer Portal.
-- When mentioned, the bot first asks the model whether the message is really addressed to it, and stays silent if not.
-- Other messages are ignored, except in channels where proactive chat is on.
-- Users in `developer_ids` talk to the secretary, in a conversation of their own that others can't reach by asking.
-  Everyone else talks to the community member persona. It admits to being an AI when sincerely asked.
-- Discord escapes such as `\*text\*` are not treated as chat.
-- Other users share one conversation per channel. All conversations are stored in `data/chat.json`.
-- Replies are generated one at a time; others wait in line.
+**When the bot replies**
+
+- When a message starts with `\`, uses `/chat` or is a direct message.
+- When mentioned, only if the model decides that the message is really meant for the bot.
+- Otherwise it stays quiet, except in channels where proactive chat is on.
+
+In servers, `\` needs the `message_content` intent, both in `app.json` and in the Developer Portal.
+Discord escapes such as `\*text\*` are not treated as chat.
+
+**Who it is talking to**
+
+- Users in `developer_ids` talk to the secretary. Their conversations are kept separate, so others can't ask about them.
+- Everyone else talks to the community member, and shares one conversation per channel.
+  It admits to being an AI when sincerely asked.
+
+Conversations are saved in `data/chat.json`. Replies are generated one at a time, so others wait in line.
 
 ### Proactive chat
 
 Turn it on per channel with `/speak channel`. It needs the `message_content` intent.
 
 1. After a few messages in a new topic, the bot decides **once** whether to join.
-2. If it joins, it keeps taking part until the topic ends: people say goodbye, or nobody talks for `topic_gap`.
-3. If it doesn't, it stays silent for the whole topic, unless someone talks to it.
+2. If it joins, it keeps taking part until people say goodbye or nobody talks for `topic_gap`.
+3. If it doesn't, it stays quiet for the whole topic, unless someone talks to it.
 
-While `/speak confirm` is on, both proactive messages and replies to anyone but the developers are first sent by
-direct message to the first user in `developer_ids`, with buttons to send, edit or drop them.
-This includes replies in members' direct messages, so that user can read those questions.
+Messages that aren't addressed to the bot are kept in memory only, never in files or logs. Conversations with the bot
+and what it says itself are saved.
+The `/speak` switches are saved too, so they survive a restart.
 
-The bot also follows along without using the model, in the same channels:
+### Approval before sending
 
-- **Echoing**: repeats a message that is only question marks or a single emoji. Always when two or more people sent it
-  in a row, otherwise by chance. Not in topics it stays out of.
+`/speak confirm` is on by default. Drafts go by direct message to the first user in `developer_ids`,
+with buttons to send, edit or drop them. This covers proactive messages and replies to anyone but the developers.
+
+- Add your own ID to `developer_ids` before using AI chat. If the list is empty, nobody can approve and no replies are sent.
+- Replies to members' direct messages need approval too, so the approver can read those questions.
+
+### Echoing and counting
+
+In channels with proactive chat on, the bot also joins in without using the model:
+
+- **Echoing**: repeats a message that is only question marks or a single emoji. It always does so when two or more
+  are sent in a row, and otherwise by chance. It doesn't echo in topics it stays out of.
 - **Counting**: after two consecutive numbers such as `1`, `2`, it sends the next one.
 
-These are sent without approval, since they can only be question marks, emoji or numbers. Use `/speak echo` to turn them off.
-
-In enabled channels, recent messages are kept in memory only, never in files or logs. What the bot itself says is saved.
+These need no approval, since they can only be question marks, emoji or numbers. Turn them off with `/speak echo`.
 
 ## Writing an extension
 
@@ -233,7 +260,7 @@ async def setup(bot: Bot) -> None:
     await bot.add_cog(Ping(bot))
 ```
 
-What the core gives an extension:
+What an extension can use:
 
 - `bot.config`: the loaded `AppConfig`.
 - `bot.configs.json(name, Schema)`: reads `config/<name>.json` into a dataclass, creating it with defaults if missing.
@@ -241,6 +268,8 @@ What the core gives an extension:
   Records are copies, so changes are saved only through `set()` or `update()`.
 - `get_logger(name)`: a logger named `bot.<name>` that writes to the console and the daily log file.
 - `developer_only()`: a check that limits a slash command to `developer_ids`.
+- `_src.utils.ai`: the `AiClient` interface and `OllamaClient`, for extensions that need a language model.
+- Only slash commands are supported; text commands are not processed. Listeners such as `on_message` still work.
 - Errors raised in slash commands are handled by the core.
 
 ## Project structure
@@ -259,7 +288,7 @@ HishoChouSan/
 │   │   └── extensions.py        # Finds extensions under _src/models/
 │   ├── models/
 │   │   ├── ai/
-│   │   │   └── chat/            # AI chat and /chat commands
+│   │   │   └── chat/            # AI chat, /chat and /speak commands
 │   │   └── system/
 │   │       ├── control/         # /system commands
 │   │       └── event_log/       # Logs Discord events
@@ -268,6 +297,7 @@ HishoChouSan/
 │       ├── config/              # Reads .env and .json files into dataclasses
 │       ├── data/                # Store interface and JSON storage
 │       └── logger/              # Console and daily file logging
+├── docs/                        # Traditional Chinese README and changelog
 ├── config/                      # Generated on first run (git-ignored)
 ├── data/                        # Stored data (git-ignored)
 ├── logs/                        # Daily log files (git-ignored)
