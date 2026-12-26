@@ -86,7 +86,10 @@ class SystemControl(commands.GroupCog, group_name="system", group_description="�
             synced = await operation(name)
         except commands.ExtensionError as e:
             log.exception("%s失敗: %s", action, name)
-            await interaction.edit_original_response(content=f"`{name}` {action}失敗: {e}"[:2000])
+            content = f"`{name}` {action}失敗: {e}"[:1900]
+            if action == "重載" and name in self.service.unloaded():
+                content += "\n模組目前沒有載入,修正後請用 `/system extension load`。"
+            await interaction.edit_original_response(content=content)
             return
         log.info("已%s模組: %s", action, name)
         hint = "指令沒更新時,請按 Ctrl + R 重新整理 Discord。" if synced else "但斜線指令同步失敗,詳細原因請看 log。"

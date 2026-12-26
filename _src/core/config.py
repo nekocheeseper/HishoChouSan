@@ -14,7 +14,6 @@ def _default_intents() -> list[str]:
 class AppConfig:
     """config/app.json"""
 
-    command_prefix: str = "\\"
     logger_level: str = "INFO"
     developer_ids: list[int] = field(default_factory=list[int])
     # 要開啟的 intents,名稱與 discord.Intents 的屬性相同

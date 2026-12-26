@@ -1,10 +1,10 @@
 import pathlib
 import time
-from typing import Any
 
 import discord
 from discord.ext import commands
 
+from _src.utils.config import ConfigLoader
 from _src.utils.data import DataManager
 from _src.utils.logger import get_logger
 
@@ -18,11 +18,12 @@ log = get_logger("core")
 class Bot(commands.Bot):
     def __init__(self, config: AppConfig, base_dir: pathlib.Path) -> None:
         super().__init__(
-            command_prefix=config.command_prefix,
+            command_prefix=commands.when_mentioned,  # 必填,但只有斜線指令,所以用不到
             intents=discord.Intents(**dict.fromkeys(config.intents, True)),
             help_command=None,
         )
         self.config = config
+        self.configs = ConfigLoader(base_dir / "config")
         self.data = DataManager(base_dir / "data")
         self.restart_requested = False
         self._started_at: float | None = time.perf_counter()
@@ -65,11 +66,9 @@ class Bot(commands.Bot):
         log.info("以 %s 登入,啟動花費 %.2f 秒", self.user, time.perf_counter() - self._started_at)
         self._started_at = None
 
-    async def on_command_error(self, context: commands.Context[Any], exception: commands.CommandError, /) -> None:
-        # 一般訊息也可能剛好以前綴開頭,不是真的要用指令
-        if isinstance(exception, commands.CommandNotFound):
-            return
-        await super().on_command_error(context, exception)
+    async def on_message(self, message: discord.Message, /) -> None:
+        # 預設會把訊息當成文字指令處理。這裡只用斜線指令;模組自己的 on_message 不受影響
+        pass
 
     def is_developer(self, user_id: int) -> bool:
         return user_id in self.config.developer_ids

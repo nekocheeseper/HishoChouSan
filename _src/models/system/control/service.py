@@ -34,5 +34,11 @@ class ExtensionService:
 
     async def reload(self, name: str) -> bool:
         async with self._lock:
-            await self.bot.reload_extension(import_path(name))
+            try:
+                await self.bot.reload_extension(import_path(name))
+            except commands.ExtensionError:
+                raise
+            except Exception as e:
+                # 重載失敗後 discord.py 會改回舊版;連舊版也失敗時(例如設定檔寫錯),拋出的是原始錯誤
+                raise commands.ExtensionFailed(name, e) from e
             return await self.bot.sync_commands()

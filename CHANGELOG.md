@@ -4,6 +4,26 @@ All changes to this project will be documented in this file.
 
 ---
 
+## [Unreleased]
+
+### Added
+- `ai.chat` extension: chat with a local Ollama model using `\`, `/chat`, mentions or direct messages, with `/chat_reset`
+- Mentions are answered only when the message is addressed to the bot
+- Separate personas and conversations for developers (secretary) and everyone else (community member)
+- Proactive chat that follows topics: joins or skips each topic as a whole, with `/speak` switches and `config/speak.json`
+- Echoing of `?` and single emoji, and number counting, with `/speak echo`
+- Optional approval by direct message before replies and proactive messages are sent
+- `config/ai.json` for the model, personas and chat settings
+- `bot.configs` so extensions can load their own config files
+
+### Fixed
+- `/system extension reload` now explains the cause when a config file is invalid
+
+### Removed
+- `command_prefix` in `app.json`; delete the line from existing files, or the bot will not start
+
+---
+
 ## [0.5.0] - 2026-12-26
 
 Rebuilt the project from scratch. Configuration files from 0.4.0 are not compatible.
