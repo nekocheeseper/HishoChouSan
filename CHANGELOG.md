@@ -6,6 +6,22 @@ All changes to this project will be documented in this file.
 
 ---
 
+## [Unreleased]
+
+### Changed
+- Replying to one of the bot's messages now counts as talking to it, even with the ping turned off, unless the reply mentions someone else
+
+### Fixed
+- The bot no longer stays silent when approval is on and `developer_ids` is empty; it says what is missing
+- When someone replies to one of the bot's messages, the model and the approver now see which message it was
+- Approving a proactive message after its topic has ended no longer sends it
+- Rejecting a reply to a mention no longer makes the bot join the topic
+- `/chat` no longer ends in an error when approval takes longer than the 15 minutes Discord allows
+- Approval messages no longer keep dead buttons after the bot restarts or shuts down
+- Unexpected errors that stop the bot, such as having no network at startup, are now written to the log file
+
+---
+
 ## [0.6.0] - 2026-12-27
 
 AI chat is back, now running on a local Ollama model, and all management commands live under `/system`.

@@ -179,10 +179,11 @@ press Ctrl + R in Discord.
 **When the bot replies**
 
 - When a message starts with `\`, uses `/chat` or is a direct message.
+- When someone replies to one of its messages, unless the reply mentions someone else.
 - When mentioned, only if the model decides that the message is really meant for the bot.
 - Otherwise it stays quiet, except in channels where proactive chat is on.
 
-In servers, `\` needs the `message_content` intent, both in `app.json` and in the Developer Portal.
+In servers, `\` and replies with the ping turned off need the `message_content` intent, both in `app.json` and in the Developer Portal.
 Discord escapes such as `\*text\*` are not treated as chat.
 
 **Who it is talking to**
@@ -210,7 +211,9 @@ The `/speak` switches are saved too, so they survive a restart.
 `/speak confirm` is on by default. Drafts go by direct message to the first user in `developer_ids`,
 with buttons to send, edit or drop them. This covers proactive messages and replies to anyone but the developers.
 
-- Add your own ID to `developer_ids` before using AI chat. If the list is empty, nobody can approve and no replies are sent.
+- Add your own ID to `developer_ids` before using AI chat. If the list is empty, nobody can approve,
+  so the bot only answers that this setting is missing.
+- Approving too late sends nothing: a proactive message expires when its topic ends, and a `/chat` reply after 15 minutes.
 - Replies to members' direct messages need approval too, so the approver can read those questions.
 
 ### Echoing and counting
