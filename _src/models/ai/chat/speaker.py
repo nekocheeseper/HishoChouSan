@@ -104,6 +104,10 @@ class Speaker:
     def _expired(self, topic: Topic) -> bool:
         return time.monotonic() - topic.last_at > self.config.topic_gap
 
+    def _is_current(self, channel_id: int, topic: Topic) -> bool:
+        """話題是否還在進行。生成或等待確認時,話題可能已經結束或換了一個。"""
+        return self._topics.get(channel_id) is topic and not self._expired(topic)
+
     @staticmethod
     def _add_line(topic: Topic, name: str, text: str) -> None:
         topic.lines.append(f"{name}: {' '.join(text.split())[:_MAX_LINE]}")
@@ -119,11 +123,13 @@ class Speaker:
         topic.task = asyncio.create_task(self._run(channel, topic))
 
     async def _run(self, channel: GuildChannel, topic: Topic) -> None:
-        while topic.unseen and topic.state is not State.SITTING_OUT:
+        while topic.unseen and topic.state is not State.SITTING_OUT and self._is_current(channel.id, topic):
             # 等聊天停下來。等待時有新訊息會重新計時
             await asyncio.sleep(self.config.reply_delay if topic.state is State.JOINED else self.config.join_delay)
             while self.service.busy:  # 有人正在等回覆,讓他們先
                 await asyncio.sleep(_BUSY_WAIT)
+            if not self._is_current(channel.id, topic):
+                return
             topic.working = True
             topic.unseen = 0
             try:
@@ -156,7 +162,12 @@ class Speaker:
         text: str | None = await self.service.join_in(place, topic.transcript())
         if self.settings.confirm:
             title = f"#{channel.name} 想{'加入話題' if joining else '接話'}"
-            text = await self.approver.request(title=title, context=topic.transcript(), draft=text)
+            text = await self.approver.request(
+                title=title,
+                context=topic.transcript(),
+                draft=text,
+                still_valid=lambda: self._is_current(channel.id, topic),
+            )
             if text is None:
                 if joining and topic.state is State.WATCHING:
                     self._leave(channel, topic, "沒有同意加入這個話題")
@@ -166,6 +177,9 @@ class Speaker:
     async def _say(self, channel: GuildChannel, topic: Topic, place: Place, text: str) -> None:
         # 生成或等待確認時,開關可能已經被關掉
         if not self.settings.active(channel.id):
+            return
+        if not self._is_current(channel.id, topic):
+            log.info("#%s: 話題已經結束,不送出", channel.name)
             return
         for chunk in split(text):
             await channel.send(chunk, allowed_mentions=MENTIONS)

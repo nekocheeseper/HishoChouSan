@@ -31,4 +31,8 @@ def run(base_dir: pathlib.Path) -> int:
     except discord.PrivilegedIntentsRequired:
         log.error("請到 Discord Developer Portal 開啟 app.json 使用的 Privileged Intents。")
         return 1
+    except Exception:
+        # 例如開機時還沒有網路。記進 log 檔,視窗關掉後才查得到
+        log.exception("bot 意外停止")
+        return 1
     return RESTART_CODE if bot.restart_requested else 0

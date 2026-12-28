@@ -28,6 +28,8 @@ class Draft:
 
     question: str
     answer: str
+    # 對方回覆的是 bot 的哪句話,不會存檔
+    replied: str = ""
 
 
 class ChatService:
@@ -49,17 +51,20 @@ class ChatService:
         async with self._turn():
             return await judge.is_addressed(self.client, bot_name, text)
 
-    async def draft(self, place: Place, speaker: str, text: str, *, background: str = "") -> Draft:
+    async def draft(self, place: Place, speaker: str, text: str, *, background: str = "", replied: str = "") -> Draft:
         """
         生成回覆,但不會存進紀錄;真的送出後再呼叫 save()。
 
         background 是頻道裡最近的聊天,只給模型參考,不會存檔。
+        replied 是對方回覆的那句話,同樣不會存檔。
         """
         async with self._turn():
             question = f"{speaker}: {text}" if place.is_group else text
-            asked = f"(頻道裡最近的聊天,供你參考:\n{background}\n)\n\n{question}" if background else question
+            asked = f"(以下是在回覆你說過的「{replied}」)\n{question}" if replied else question
+            if background:
+                asked = f"(頻道裡最近的聊天,供你參考:\n{background}\n)\n\n{asked}"
             messages = [_system(place), *await self.history.get(place.key), ChatMessage("user", asked)]
-            return Draft(question, _clean(await self.client.chat(messages), place.bot_name))
+            return Draft(question, _clean(await self.client.chat(messages), place.bot_name), replied)
 
     async def save(self, place: Place, draft: Draft, sent: str) -> None:
         await self.history.add(place.key, ChatMessage("user", draft.question), ChatMessage("assistant", sent))

@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -49,11 +51,13 @@ class Chat(commands.Cog):
     async def cog_load(self) -> None:
         if not self.bot.intents.message_content:
             log.warning("沒有開啟 message_content intent,在伺服器不能用 %s 開頭聊天,也不能主動發言", self.prefix)
+        if self.settings.confirm and not self.approver.available:
+            log.warning("app.json 沒有設定 developer_ids,沒有人能確認回覆,所以現在不能聊天")
 
     async def cog_unload(self) -> None:
         self.speaker.forget_all()
         self.echoer.forget_all()
-        self.approver.close()
+        await self.approver.close()
         await self.service.client.close()
 
     # ---- 指令 ----
@@ -66,12 +70,17 @@ class Chat(commands.Cog):
         place = self.places.of(interaction.guild, interaction.channel_id, user)
         background = self._hear_question(channel, user, message)
         draft = await self._draft(place, user.display_name, message, background)
-        text = await self._confirm(draft, user, channel)
-        if text is None:
-            await interaction.delete_original_response()
+        # 斜線指令 15 分鐘後就不能再回覆
+        text = await self._confirm(draft, user, channel, still_valid=lambda: not interaction.is_expired())
+        try:
+            if text is None:
+                await interaction.delete_original_response()
+                return
+            for chunk in split(f"{quote(message)}\n{text}"):
+                await interaction.followup.send(chunk, allowed_mentions=MENTIONS)
+        except discord.HTTPException:
+            log.warning("無法回覆 /chat,可能已經超過 15 分鐘", exc_info=True)
             return
-        for chunk in split(f"{quote(message)}\n{text}"):
-            await interaction.followup.send(chunk, allowed_mentions=MENTIONS)
         await self._sent(place, draft, text, user, channel)
 
     @app_commands.command(description="清除這裡的對話紀錄,重新開始聊天")
@@ -107,16 +116,16 @@ class Chat(commands.Cog):
             return
 
         try:
-            if not trigger.certain:
-                self.speaker.join(channel.id)
             background = self._hear_question(channel, user, trigger.text)
             async with channel.typing():
-                draft = await self._draft(place, user.display_name, trigger.text, background)
+                draft = await self._draft(place, user.display_name, trigger.text, background, trigger.replied)
             text = await self._confirm(draft, user, channel)
             if text is None:
                 return
             await _reply(message, text)
             await self._sent(place, draft, text, user, channel)
+            if not trigger.certain:
+                self.speaker.join(channel.id)
         except discord.HTTPException:
             # 例如沒有發言權限
             log.warning("無法送出聊天回覆", exc_info=True)
@@ -141,10 +150,12 @@ class Chat(commands.Cog):
             self.speaker.heard(channel, user.display_name, text, answering=True)
         return background
 
-    async def _draft(self, place: Place, speaker: str, text: str, background: str) -> Draft | str:
+    async def _draft(self, place: Place, speaker: str, text: str, background: str, replied: str = "") -> Draft | str:
         """生成回覆。失敗時回傳給使用者看的說明。"""
+        if self.settings.confirm and not self.approver.available:
+            return "還沒有設定 developer_ids,沒有人能確認我的回覆,所以現在不能聊天。"
         try:
-            return await self.service.draft(place, speaker, text, background=background)
+            return await self.service.draft(place, speaker, text, background=background, replied=replied)
         except ChatBusy:
             return "訊息太多,我回不過來了,等一下再找我。"
         except AiError as e:
@@ -154,7 +165,14 @@ class Chat(commands.Cog):
             log.exception("聊天時發生錯誤")
             return "回覆時發生錯誤。"
 
-    async def _confirm(self, draft: Draft | str, user: discord.abc.User, channel: object) -> str | None:
+    async def _confirm(
+        self,
+        draft: Draft | str,
+        user: discord.abc.User,
+        channel: object,
+        *,
+        still_valid: Callable[[], bool] = lambda: True,
+    ) -> str | None:
         """回傳可以送出的內容,None 代表不要送出。秘書回覆開發者時不用確認。"""
         if isinstance(draft, str):
             return draft
@@ -162,7 +180,8 @@ class Chat(commands.Cog):
             return draft.answer
         where = f"#{channel.name}" if is_guild_channel(channel) else "私訊"
         title = f"{where} 想回覆 {user.display_name}"
-        return await self.approver.request(title=title, context=draft.question, draft=draft.answer)
+        context = f"(回覆 bot 說的「{draft.replied}」)\n{draft.question}" if draft.replied else draft.question
+        return await self.approver.request(title=title, context=context, draft=draft.answer, still_valid=still_valid)
 
     async def _sent(
         self, place: Place, draft: Draft | str, text: str, user: discord.abc.User, channel: object
